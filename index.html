@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pl" theme="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="assets/images/favicon.png?v=1">
+    <title>Zarządzanie Danymi CMR - GitHub API</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&family=Share+Tech+Mono&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+</head>
+
+
+<body>
+
+    <div class="container">
+        <!-- Pasek górny: Nawigacja i Motyw -->
+        <div class="top-bar">
+            <div class="tabs-nav">
+                <button class="tab-btn active" data-tab="kierunki"><i class="fas fa-route"></i> Kierunki</button>
+                <button class="tab-btn" data-tab="opisy"><i class="fas fa-align-left"></i> Opisy</button>
+                <button class="tab-btn" data-tab="opisy_spedycyjne"><i class="fas fa-truck"></i> Opisy
+                    spedycyjne</button>
+            </div>
+            <div class="logo"></div>
+            <span class="logo-text">Zarządzanie Danymi</span>
+            <div class="theme">
+                <button id="themeToggle" class="theme-toggle-btn">
+                    <i class="fas fa-moon"></i>MOTYW:DARK</button>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <!-- LEWA STRONA: TOKEN + FORMULARZ -->
+            <div>
+                <div class="card">
+                    <h2><span><i class="fas fa-key"></i> GitHub Autoryzacja</span></h2>
+
+                    <div class="form-group">
+                        <label for="xorKey">Hasło do zaszyfrowanego tokena </label>
+                        <div class="flex-gap">
+                            <input type="password" id="xorKey" placeholder="Podaj hasło lub pobierz..."
+                                autocomplete="off" />
+                            <button type="button" id="btnFetchRemotePass" class="btn-sm"
+                                title="Pobierz i odkoduj hasło z pass.json"><i
+                                    class="fas fa-cloud-arrow-down"></i></button>
+                            <button type="button" id="btnDecrypt" class="btn-sm btn-unlock" title="Odblokuj token"><i
+                                    class="fas fa-unlock"></i></button>
+                        </div>
+                    </div>
+                    <label for="ghToken">Token </label>
+                    <div class="form-group-key">
+                        <input type="password" id="ghToken" placeholder="ghp_ lub github_pat_..." autocomplete="off" />
+                        <button id="btnSaveToken" class="btn-sm flex-1"><i class="fas fa-save"></i></button>
+                        <button id="btnFetch" class="btn-sm flex-1"><i class="fas fa-download"></i></button>
+                    </div>
+                    <div id="apiStatus"></div>
+                </div>
+
+                <div class="card">
+                    <h2 id="formTitle"><span><i class="fas fa-plus"></i> Dodaj Kierunek</span></h2>
+                    <form id="recordForm">
+                        <input type="hidden" id="editingIndex" value="" />
+
+                        <!-- 1. Kierunki (kierunki.json + ListaKierunkow.csv) -->
+                        <div id="fieldsKierunki">
+                            <div class="form-group">
+                                <label for="adres">Adres (1. linijka to kod)</label>
+                                <textarea id="adres"
+                                    placeholder="WRO6&#10;WAŁBRZYSKA 1&#10;DOBROMIERZ, GMINA ŚWIDNICA&#10;58-170"></textarea>
+                            </div>
+                            <label for="kod">Kod - Typ </label>
+                            <div class="form-gap">
+                                <input type="text" id="kod" placeholder="1. linijka..." readonly />
+                                <select id="typ">
+                                    <option value="NATIONAL">NATIONAL</option>
+                                    <option value="INTERNATIONAL">INTERNATIONAL</option>
+                                </select>
+                            </div>
+
+                            <!-- Opcja synchronizacji z s-pro-v/kierunki/ListaKierunkow.csv -->
+                            <div class="mt-14">
+                                <label class="csv-checkbox-group" for="syncCsvCheckbox">
+                                    <input type="checkbox" id="syncCsvCheckbox" checked />
+                                    <span>Wyślij też do: <strong>(ListaKierunkow.csv)</strong></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 2. Opisy (opisy.json) -->
+                        <div id="fieldsOpisy" class="d-none">
+                            <div class="form-group">
+                                <label for="opisText">Treść opisu</label>
+                                <textarea id="opisText" placeholder="Wpisz treść opisu towaru..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- 3. Opisy spedycyjne (opisy-spedycyjne.json) -->
+                        <div id="fieldsSpedycja" class="d-none">
+                            <div class="form-group">
+                                <label for="spedOpis">Opis treści spedycyjnej</label>
+                                <textarea id="spedOpis"
+                                    placeholder="Wpisz instrukcję lub uwagę spedycyjną..."></textarea>
+                            </div>
+                        </div>
+
+                        <div id="duplicateHint" class="field-hint">Taki wpis już istnieje w bazie!</div>
+
+                        <div class="flex-gap mt-14">
+                            <button type="submit" id="btnSubmit" class="btn-main" disabled><i
+                                    class="fas fa-paper-plane"></i> Wyślij do GitHub</button>
+                            <button type="button" id="btnCancelEdit" class="btn-sm-cancel m d-none"><i
+                                    class="fas fa-times"></i></button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- PRAWA STRONA: LISTA I WYSZUKIWANIE -->
+            <div class="card">
+                <h2>
+                    <span id="listTitle"><i class="fas fa-database"></i> Baza kierunków</span>
+                    <span id="counter" class="counter-hint">Liczba: 0</span>
+                </h2>
+
+                <div class="controls-row">
+                    <input type="text" id="searchInput" placeholder="Szukaj w bazie..." />
+                    <select id="filterType" class="max-w-180">
+                        <option value="">Wszystkie typy</option>
+                        <option value="NATIONAL">NATIONAL</option>
+                        <option value="INTERNATIONAL">INTERNATIONAL</option>
+                    </select>
+                    <button type="button" id="btnDownloadCsv" class="btn-sm flex-1"
+                        style="width: auto; padding: 0 12px; white-space: nowrap;"
+                        title="Pobierz obecną bazę jako plik CSV">
+                        <i class="fas fa-file-csv"></i> POBIERZ CSV
+                    </button>
+                </div>
+
+                <div class="table-wrapper">
+                    <table>
+                        <thead id="tableHead"></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal potwierdzenia -->
+    <div id="customModal" class="modal-backdrop">
+        <div class="modal-box">
+            <h3 id="modalTitle"><i class="fas fa-exclamation-triangle"></i> Potwierdzenie</h3>
+            <p id="modalMessage">Czy na pewno chcesz wykonać tę operację?</p>
+            <div class="modal-actions">
+                <button id="modalBtnCancel" class="btn-sm xl"><i class="fas fa-times"></i> Anuluj</button>
+                <button id="modalBtnConfirm" class="btn-sm btn-danger xl"><i class="fas fa-check"></i>
+                    Potwierdź</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+
+
+</body>
+
+</html>
